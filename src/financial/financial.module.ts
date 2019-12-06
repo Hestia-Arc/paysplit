@@ -32,8 +32,29 @@ import { GetActiveSplitRulesUseCase } from './application/use-cases/get-active-s
 import { SplitCalculator } from './domain/services/split-calculator';
 import { CalculateSplitUseCase } from './application/use-cases/calculate-split.use-case';
 
+import { AuthModule } from '../auth/auth.module';
+
+import type { UserRepository } from '../auth/application/ports/user-repository.port';
+
+import { INCOME_ACCOUNT_REPOSITORY } from './application/ports/income-account-repository.port';
+import type { IncomeAccountRepository } from './application/ports/income-account-repository.port';
+
+import { INCOME_ACCOUNT_PROVIDER } from './application/ports/income-account-provider.port';
+import type { IncomeAccountProvider } from './application/ports/income-account-provider.port';
+
+import { CreateIncomeAccountUseCase } from './application/use-cases/create-income-account.use-case';
+
+import { PrismaIncomeAccountRepository } from './infrastructure/persistence/prisma-income-account.repository';
+
+import { PaystackIncomeAccountAdapter } from './infrastructure/providers/paystack/paystack-income-account.adapter';
+import { USER_REPOSITORY } from 'src/auth/application/ports/auth.tokens';
+import { IncomeAccountController } from './presentation/controllers/income-account.controller';
+import { PaystackWebhookSignatureVerifier } from './infrastructure/providers/paystack/paystack-webhook-signature-verifier';
+import { PaystackWebhookController } from './presentation/controllers/paystack-webhook.controller';
+import { ProcessIncomeAccountAssignmentUseCase } from './application/use-cases/process-income-account-assignment.use-case';
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, AuthModule],
+  controllers: [IncomeAccountController, PaystackWebhookController],
   providers: [
     {
       provide: LEDGER_REPOSITORY,
@@ -96,6 +117,39 @@ import { CalculateSplitUseCase } from './application/use-cases/calculate-split.u
         calculator: SplitCalculator,
       ) => new CalculateSplitUseCase(getActiveSplitRules, calculator),
     },
+    {
+      provide: INCOME_ACCOUNT_REPOSITORY,
+      useClass: PrismaIncomeAccountRepository,
+    },
+    {
+      provide: INCOME_ACCOUNT_PROVIDER,
+      useClass: PaystackIncomeAccountAdapter,
+    },
+    {
+      provide: CreateIncomeAccountUseCase,
+      inject: [
+        USER_REPOSITORY,
+        INCOME_ACCOUNT_REPOSITORY,
+        INCOME_ACCOUNT_PROVIDER,
+      ],
+      useFactory: (
+        userRepository: UserRepository,
+        incomeAccountRepository: IncomeAccountRepository,
+        incomeAccountProvider: IncomeAccountProvider,
+      ) =>
+        new CreateIncomeAccountUseCase(
+          userRepository,
+          incomeAccountRepository,
+          incomeAccountProvider,
+        ),
+    },
+    PaystackWebhookSignatureVerifier,
+    {
+      provide: ProcessIncomeAccountAssignmentUseCase,
+      inject: [INCOME_ACCOUNT_REPOSITORY],
+      useFactory: (repository: IncomeAccountRepository) =>
+        new ProcessIncomeAccountAssignmentUseCase(repository),
+    },
   ],
   exports: [
     PostLedgerTransactionUseCase,
@@ -105,6 +159,7 @@ import { CalculateSplitUseCase } from './application/use-cases/calculate-split.u
     CreateSplitRuleUseCase,
     GetActiveSplitRulesUseCase,
     CalculateSplitUseCase,
+    CreateIncomeAccountUseCase,
   ],
 })
 export class FinancialModule {}

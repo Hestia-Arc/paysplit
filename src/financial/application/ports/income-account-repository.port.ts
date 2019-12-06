@@ -24,6 +24,11 @@ export interface IncomeAccountRepository {
   create(input: CreateIncomeAccountRecord): Promise<IncomeAccount>;
 
   update(id: string, input: UpdateIncomeAccountRecord): Promise<IncomeAccount>;
+
+  findByProviderAndReference(
+    provider: string,
+    providerReference: string,
+  ): Promise<IncomeAccount | null>;
 }
 
 export const INCOME_ACCOUNT_REPOSITORY = Symbol('INCOME_ACCOUNT_REPOSITORY');

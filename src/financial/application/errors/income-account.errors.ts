@@ -18,3 +18,10 @@ export class UnsupportedIncomeAccountCountryError extends Error {
     this.name = 'UnsupportedIncomeAccountCountryError';
   }
 }
+
+export class IncomeAccountPhoneNumberRequiredError extends Error {
+  constructor() {
+    super('A phone number is required to create a dedicated income account.');
+    this.name = 'IncomeAccountPhoneNumberRequiredError';
+  }
+}

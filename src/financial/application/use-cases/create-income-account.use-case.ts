@@ -7,6 +7,7 @@ import type { IncomeAccountProvider } from '../ports/income-account-provider.por
 
 import {
   IncomeAccountKycNotApprovedError,
+  IncomeAccountPhoneNumberRequiredError,
   IncomeAccountUserNotFoundError,
   UnsupportedIncomeAccountCountryError,
 } from '../errors/income-account.errors';
@@ -35,6 +36,10 @@ export class CreateIncomeAccountUseCase {
       throw new IncomeAccountKycNotApprovedError();
     }
 
+    if (!user.phone) {
+      throw new IncomeAccountPhoneNumberRequiredError();
+    }
+
     const currency = 'NGN';
 
     const existingAccount =
@@ -54,21 +59,17 @@ export class CreateIncomeAccountUseCase {
       currency,
     });
 
-    try {
-      const providerResult =
-        await this.incomeAccountProvider.createDedicatedAccount({
-          userId: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          phone: user.phone ?? undefined,
-          currency,
-        });
+    let providerReference: string;
 
-      return this.incomeAccountRepository.update(account.id, {
-        providerReference: providerResult.providerReference,
-        status: 'PENDING',
+    try {
+      const customerResult = await this.incomeAccountProvider.createCustomer({
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
       });
+
+      providerReference = customerResult.providerReference;
     } catch (error) {
       await this.incomeAccountRepository.update(account.id, {
         status: 'FAILED',
@@ -76,5 +77,20 @@ export class CreateIncomeAccountUseCase {
 
       throw error;
     }
+
+    const updatedAccount = await this.incomeAccountRepository.update(
+      account.id,
+      {
+        providerReference,
+        status: 'PENDING',
+      },
+    );
+
+    await this.incomeAccountProvider.assignDedicatedAccount(
+      providerReference,
+      currency,
+    );
+
+    return updatedAccount;
   }
 }
