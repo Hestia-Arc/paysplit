@@ -1,0 +1,118 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum KycStatus {
+  PENDING
+  IN_REVIEW
+  VERIFIED
+  REJECTED
+}
+
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum BeneficiaryStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum SplitRuleType {
+  FIXED
+  PERCENTAGE
+}
+
+enum SplitDestinationType {
+  WALLET
+  BENEFICIARY
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?   @unique
+  kycStatus    KycStatus @default(PENDING)
+
+  wallets       Wallet[]
+  beneficiaries Beneficiary[]
+  splitRules    SplitRule[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Wallet {
+  id       String       @id @default(cuid())
+  userId   String
+  name     String
+  currency String       @default("NGN")
+  status   WalletStatus @default(ACTIVE)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  splitRules SplitRule[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, id])
+  @@index([userId])
+}
+
+model Beneficiary {
+  id            String            @id @default(cuid())
+  userId        String
+  name          String
+  bankName      String
+  bankCode      String
+  accountNumber String
+  accountName   String?
+  status        BeneficiaryStatus @default(ACTIVE)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  splitRules SplitRule[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([userId, id])
+  @@index([userId])
+}
+
+model SplitRule {
+  id              String               @id @default(cuid())
+  userId          String
+  name            String
+  type            SplitRuleType
+  destinationType SplitDestinationType
+  walletId        String?
+  beneficiaryId   String?
+
+  // Store fixed monetary amounts in kobo.
+  fixedAmountKobo BigInt?
+
+  // Percentage, e.g. 10.50 means 10.5%.
+  percentage Decimal? @db.Decimal(5, 2)
+
+  priority Int     @default(0)
+  isActive Boolean @default(true)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  wallet      Wallet?      @relation(fields: [userId, walletId], references: [userId, id], onDelete: Restrict)
+  beneficiary Beneficiary? @relation(fields: [userId, beneficiaryId], references: [userId, id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, isActive])
+}

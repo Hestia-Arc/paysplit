@@ -1,20 +1,48 @@
 
-# Dependencies
-node_modules/
+# Windsurf local workspace
+.windsurf/
+.agents/
+.claude/
 
-# Build output
-dist/
-coverage/
+# IDE and editor
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Operating system
+.DS_Store
+Thumbs.db
+Desktop.ini
 
 # Environment variables and secrets
 .env
 .env.*
 !.env.example
 
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+coverage/
+
 # Logs
 *.log
 npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 
-# Operating system
-.DS_Store
-Thumbs.db
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+
+# Test and tooling output
+.nyc_output/
+.eslintcache
+*.tsbuildinfo
+
+/src/generated/prisma
