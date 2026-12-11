@@ -1,0 +1,3 @@
+export const USER_REPOSITORY = Symbol('USER_REPOSITORY');
+
+export const IDENTITY_PROVIDER = Symbol('IDENTITY_PROVIDER');

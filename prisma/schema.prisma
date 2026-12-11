@@ -37,20 +37,36 @@ enum SplitDestinationType {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String
-  firstName    String
-  lastName     String
-  phone        String?   @unique
-  kycStatus    KycStatus @default(PENDING)
+  id        String    @id @default(cuid())
+  email     String    @unique
+  firstName String
+  lastName  String
+  phone     String?   @unique
+  kycStatus KycStatus @default(PENDING)
 
+  identities    UserIdentity[]
   wallets       Wallet[]
   beneficiaries Beneficiary[]
   splitRules    SplitRule[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model UserIdentity {
+  id              String @id @default(cuid())
+  userId          String
+  provider        String
+  providerSubject String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, providerSubject])
+  @@unique([userId, provider])
+  @@index([userId])
 }
 
 model Wallet {
