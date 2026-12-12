@@ -19,6 +19,7 @@ export interface UserRecord {
   firstName: string;
   lastName: string;
   phone: string | null;
+  countryCode: string;
 }
 
 export interface CreateUserWithIdentityInput {

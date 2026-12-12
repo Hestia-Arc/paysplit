@@ -11,7 +11,7 @@ datasource db {
 enum KycStatus {
   PENDING
   IN_REVIEW
-  VERIFIED
+  APPROVED
   REJECTED
 }
 
@@ -43,11 +43,13 @@ model User {
   lastName  String
   phone     String?   @unique
   kycStatus KycStatus @default(PENDING)
+  countryCode String @default("NG")
 
-  identities    UserIdentity[]
-  wallets       Wallet[]
-  beneficiaries Beneficiary[]
-  splitRules    SplitRule[]
+  identities       UserIdentity[]
+  kycVerifications KycVerification[]
+  wallets          Wallet[]
+  beneficiaries    Beneficiary[]
+  splitRules       SplitRule[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -131,4 +133,23 @@ model SplitRule {
   updatedAt DateTime @updatedAt
 
   @@index([userId, isActive])
+}
+
+model KycVerification {
+  id                String    @id @default(cuid())
+  userId            String
+  provider          String
+  providerReference String?
+  status            KycStatus @default(PENDING)
+  submittedAt       DateTime  @default(now())
+  reviewedAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, providerReference])
+  @@index([userId])
+  @@index([userId, status])
 }

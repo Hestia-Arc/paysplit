@@ -19,6 +19,7 @@ describe('PrismaUserRepository', () => {
     firstName: 'John',
     lastName: 'Doe',
     phone: null,
+    countryCode: 'NG',
   };
 
   const identity = {

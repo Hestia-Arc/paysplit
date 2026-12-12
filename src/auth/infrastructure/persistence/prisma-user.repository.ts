@@ -35,6 +35,7 @@ export class PrismaUserRepository implements UserRepository {
           firstName: true,
           lastName: true,
           phone: true,
+          countryCode: true,
         },
       });
 
@@ -67,6 +68,7 @@ export class PrismaUserRepository implements UserRepository {
         firstName: true,
         lastName: true,
         phone: true,
+        countryCode: true,
       },
     });
 
@@ -82,6 +84,7 @@ export class PrismaUserRepository implements UserRepository {
         firstName: true,
         lastName: true,
         phone: true,
+        countryCode: true,
       },
     });
 
@@ -119,6 +122,7 @@ export class PrismaUserRepository implements UserRepository {
     firstName: string;
     lastName: string;
     phone: string | null;
+    countryCode: string;
   }): UserRecord {
     return {
       id: user.id,
@@ -126,6 +130,7 @@ export class PrismaUserRepository implements UserRepository {
       firstName: user.firstName,
       lastName: user.lastName,
       phone: user.phone,
+      countryCode: user.countryCode,
     };
   }
 }

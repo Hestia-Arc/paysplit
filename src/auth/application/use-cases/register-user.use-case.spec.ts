@@ -45,6 +45,7 @@ describe('RegisterUserUseCase', () => {
       firstName: 'John',
       lastName: 'Doe',
       phone: null,
+      countryCode: 'NG',
     };
 
     const identity = new UserIdentity(
@@ -109,6 +110,7 @@ describe('RegisterUserUseCase', () => {
       firstName: 'Jane',
       lastName: 'Doe',
       phone: null,
+      countryCode: 'NG',
     });
 
     await expect(
