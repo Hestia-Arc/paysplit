@@ -36,6 +36,17 @@ enum SplitDestinationType {
   BENEFICIARY
 }
 
+enum LedgerAccountType {
+  WALLET
+  EXTERNAL_CLEARING
+  PLATFORM_REVENUE
+}
+
+enum LedgerEntryDirection {
+  DEBIT
+  CREDIT
+}
+
 model User {
   id          String    @id @default(cuid())
   email       String    @unique
@@ -78,8 +89,9 @@ model Wallet {
   currency String       @default("NGN")
   status   WalletStatus @default(ACTIVE)
 
-  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  splitRules SplitRule[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  splitRules    SplitRule[]
+  ledgerAccount LedgerAccount?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -167,4 +179,46 @@ model KycWebhookEvent {
 
   @@unique([provider, eventId])
   @@index([verificationId])
+}
+
+model LedgerAccount {
+  id       String            @id @default(cuid())
+  code     String            @unique
+  name     String
+  type     LedgerAccountType
+  currency String
+  walletId String?           @unique
+
+  wallet  Wallet?       @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  entries LedgerEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model LedgerTransaction {
+  id          String  @id @default(cuid())
+  reference   String  @unique
+  description String?
+  currency    String
+
+  entries LedgerEntry[]
+
+  createdAt DateTime @default(now())
+}
+
+model LedgerEntry {
+  id            String               @id @default(cuid())
+  transactionId String
+  accountId     String
+  direction     LedgerEntryDirection
+  amountMinor   BigInt
+
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  account     LedgerAccount     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([transactionId])
+  @@index([accountId])
 }
