@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { USER_REPOSITORY } from '../auth/application/ports/auth.tokens';
 
 import {
   KYC_VERIFICATION_REPOSITORY,
@@ -8,19 +9,17 @@ import {
 } from './application/ports/kyc.tokens';
 
 import { StartKycUseCase } from './application/use-cases/start-kyc.use-case';
+import { ProcessKycWebhookUseCase } from './application/use-cases/process-kyc-webhook.use-case';
 
 import { KycVerificationProviderRouter } from './application/services/kyc-verification-provider.router';
 
 import { PrismaKycVerificationRepository } from './infrastructure/persistence/prisma-kyc-verification.repository';
-
 import { DojahVerificationAdapter } from './infrastructure/providers/dojah-verification.adapter';
 
-import { USER_REPOSITORY } from '../auth/application/ports/auth.tokens';
+import { KycController } from './presentation/kyc.controller';
 
 import type { UserRepository } from '../auth/application/ports/user-repository.port';
 import type { KycVerificationRepository } from './application/ports/kyc-verification-repository.port';
-import { KycController } from './presentation/kyc.controller';
-import { ProcessKycWebhookUseCase } from './application/use-cases/process-kyc-webhook.use-case';
 
 @Module({
   imports: [AuthModule],
@@ -52,10 +51,11 @@ import { ProcessKycWebhookUseCase } from './application/use-cases/process-kyc-we
         USER_REPOSITORY,
         KYC_VERIFICATION_REPOSITORY,
         KycVerificationProviderRouter,
-        ProcessKycWebhookUseCase,
       ],
     },
+    ProcessKycWebhookUseCase,
   ],
+
   exports: [KYC_VERIFICATION_REPOSITORY, StartKycUseCase],
 })
 export class KycModule {}
