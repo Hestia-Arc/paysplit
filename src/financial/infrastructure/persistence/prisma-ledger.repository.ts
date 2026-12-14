@@ -6,6 +6,7 @@ import type { PrismaService } from '../../../database/prisma.service';
 import { LedgerEntryDirection } from '../../domain/entities/ledger-entry.entity';
 import type { LedgerRepository } from '../../application/ports/ledger-repository.port';
 import { LedgerTransaction } from '../../domain/entities/ledger-transaction.entity';
+import { Money } from 'src/financial/domain/value-objects/money';
 
 @Injectable()
 export class PrismaLedgerRepository implements LedgerRepository {
@@ -66,5 +67,43 @@ export class PrismaLedgerRepository implements LedgerRepository {
         },
       });
     });
+  }
+
+  async getWalletBalance(accountId: string): Promise<Money | null> {
+    const account = await this.prisma.ledgerAccount.findUnique({
+      where: { id: accountId },
+      select: { currency: true, type: true },
+    });
+
+    if (!account) {
+      return null;
+    }
+
+    if (account.type !== 'WALLET') {
+      throw new Error(
+        'Balance calculation is only supported for wallet accounts',
+      );
+    }
+
+    const totals = await this.prisma.ledgerEntry.groupBy({
+      by: ['direction'],
+      where: { accountId },
+      _sum: { amountMinor: true },
+    });
+
+    let totalCredits = 0n;
+    let totalDebits = 0n;
+
+    for (const total of totals) {
+      const amount = total._sum.amountMinor ?? 0n;
+
+      if (total.direction === 'CREDIT') {
+        totalCredits = amount;
+      } else {
+        totalDebits = amount;
+      }
+    }
+
+    return Money.of(totalCredits - totalDebits, account.currency);
   }
 }
