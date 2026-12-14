@@ -18,6 +18,16 @@ import { CreateWalletUseCase } from './application/use-cases/create-wallet.use-c
 
 import { PrismaWalletRepository } from './infrastructure/persistence/prisma-wallet.repository';
 
+import { BENEFICIARY_REPOSITORY } from './application/ports/beneficiary-repository.port';
+import type { BeneficiaryRepository } from './application/ports/beneficiary-repository.port';
+import { CreateBeneficiaryUseCase } from './application/use-cases/create-beneficiary.use-case';
+import { PrismaBeneficiaryRepository } from './infrastructure/persistence/prisma-beneficiary.repository';
+
+import { SPLIT_RULE_REPOSITORY } from './application/ports/split-rule-repository.port';
+import type { SplitRuleRepository } from './application/ports/split-rule-repository.port';
+import { CreateSplitRuleUseCase } from './application/use-cases/create-split-rule.use-case';
+import { PrismaSplitRuleRepository } from './infrastructure/persistence/prisma-split-rule.repository';
+
 @Module({
   imports: [DatabaseModule],
   providers: [
@@ -47,11 +57,33 @@ import { PrismaWalletRepository } from './infrastructure/persistence/prisma-wall
       useFactory: (repository: WalletRepository) =>
         new CreateWalletUseCase(repository),
     },
+    {
+      provide: BENEFICIARY_REPOSITORY,
+      useClass: PrismaBeneficiaryRepository,
+    },
+    {
+      provide: CreateBeneficiaryUseCase,
+      inject: [BENEFICIARY_REPOSITORY],
+      useFactory: (repository: BeneficiaryRepository) =>
+        new CreateBeneficiaryUseCase(repository),
+    },
+    {
+      provide: SPLIT_RULE_REPOSITORY,
+      useClass: PrismaSplitRuleRepository,
+    },
+    {
+      provide: CreateSplitRuleUseCase,
+      inject: [SPLIT_RULE_REPOSITORY],
+      useFactory: (repository: SplitRuleRepository) =>
+        new CreateSplitRuleUseCase(repository),
+    },
   ],
   exports: [
     PostLedgerTransactionUseCase,
     GetWalletBalanceUseCase,
     CreateWalletUseCase,
+    CreateBeneficiaryUseCase,
+    CreateSplitRuleUseCase,
   ],
 })
 export class FinancialModule {}
