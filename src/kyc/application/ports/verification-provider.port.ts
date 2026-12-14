@@ -2,6 +2,7 @@ import { KycStatus } from '../../domain/enums/kyc-status.enum';
 
 export interface StartKycInput {
   userId: string;
+  providerReference: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -9,9 +10,20 @@ export interface StartKycInput {
   countryCode: string;
 }
 
+export type VerificationLaunchConfig =
+  | {
+      mode: 'hosted';
+      url: string;
+    }
+  | {
+      mode: 'embedded';
+      scriptUrl: string;
+      publicConfig: Record<string, unknown>;
+    };
+
 export interface VerificationSession {
   providerReference: string;
-  hostedUrl: string;
+  launchConfig: VerificationLaunchConfig;
   status: KycStatus;
 }
 

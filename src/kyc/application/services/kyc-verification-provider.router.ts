@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { VERIFICATION_PROVIDER } from '../ports/kyc.tokens';
+
 import type { VerificationProvider } from '../ports/verification-provider.port';
-import { VerificationProviderRouter } from '../ports/verification-provider-router.port';
+import type { VerificationProviderRouter } from '../ports/verification-provider-router.port';
+
 import { UnsupportedKycCountryError } from '../errors/unsupported-kyc-country.error';
 
 @Injectable()
@@ -11,11 +14,14 @@ export class KycVerificationProviderRouter implements VerificationProviderRouter
     private readonly dojahProvider: VerificationProvider,
   ) {}
 
-  forCountry(countryCode: string): VerificationProvider {
+  forCountry(countryCode: string) {
     const normalizedCountryCode = countryCode.trim().toUpperCase();
 
     if (normalizedCountryCode === 'NG') {
-      return this.dojahProvider;
+      return {
+        name: 'dojah',
+        provider: this.dojahProvider,
+      };
     }
 
     throw new UnsupportedKycCountryError(normalizedCountryCode);

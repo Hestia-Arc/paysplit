@@ -3,7 +3,11 @@ import { PRISMA_SERVICE } from '../../../database/database.tokens';
 import type { PrismaService } from '../../../database/prisma.service';
 import { KycVerification } from '../../domain/entities/kyc-verification.entity';
 import { KycStatus } from '../../domain/enums/kyc-status.enum';
-import { KycVerificationRepository } from '../../application/ports/kyc-verification-repository.port';
+import type {
+  KycVerificationRepository,
+  RecordKycWebhookInput,
+  RecordKycWebhookResult,
+} from '../../application/ports/kyc-verification-repository.port';
 
 @Injectable()
 export class PrismaKycVerificationRepository implements KycVerificationRepository {
@@ -82,8 +86,6 @@ export class PrismaKycVerificationRepository implements KycVerificationRepositor
         select: { id: true },
       });
 
-      // A delayed update from an older attempt must not overwrite
-      // the user's current KYC summary.
       if (latest?.id === verification.id) {
         await tx.user.update({
           where: { id: verification.userId },
@@ -91,6 +93,152 @@ export class PrismaKycVerificationRepository implements KycVerificationRepositor
         });
       }
     });
+  }
+
+  async recordWebhookEvent(
+    input: RecordKycWebhookInput,
+  ): Promise<RecordKycWebhookResult> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const record = await tx.kycVerification.findUnique({
+          where: {
+            provider_providerReference: {
+              provider: input.provider,
+              providerReference: input.providerReference,
+            },
+          },
+        });
+
+        if (!record) {
+          return 'not_found';
+        }
+
+        const existingEvent = await tx.kycWebhookEvent.findUnique({
+          where: {
+            provider_eventId: {
+              provider: input.provider,
+              eventId: input.eventId,
+            },
+          },
+        });
+
+        if (existingEvent) {
+          return 'duplicate';
+        }
+
+        const verification = this.toDomain(record);
+
+        this.applyWebhookStatus(verification, input);
+
+        await tx.kycWebhookEvent.create({
+          data: {
+            provider: input.provider,
+            eventId: input.eventId,
+            providerReference: input.providerReference,
+            verificationId: verification.id,
+          },
+        });
+
+        await tx.kycVerification.update({
+          where: { id: verification.id },
+          data: {
+            status: this.toPrismaStatus(verification.status),
+            reviewedAt: verification.reviewedAt,
+          },
+        });
+
+        const latest = await tx.kycVerification.findFirst({
+          where: { userId: verification.userId },
+          orderBy: [{ submittedAt: 'desc' }, { createdAt: 'desc' }],
+          select: { id: true },
+        });
+
+        if (latest?.id === verification.id) {
+          await tx.user.update({
+            where: { id: verification.userId },
+            data: {
+              kycStatus: this.toPrismaStatus(verification.status),
+            },
+          });
+        }
+
+        return 'processed';
+      });
+    } catch (error) {
+      if (this.isWebhookDuplicateError(error)) {
+        return 'duplicate';
+      }
+
+      throw error;
+    }
+  }
+
+  private applyWebhookStatus(
+    verification: KycVerification,
+    input: RecordKycWebhookInput,
+  ): void {
+    const currentStatus = verification.status;
+
+    // A delayed pending event must never move a verification backwards.
+    if (input.status === KycStatus.PENDING) {
+      return;
+    }
+
+    if (input.status === KycStatus.IN_REVIEW) {
+      if (currentStatus === KycStatus.PENDING) {
+        verification.markInReview();
+      }
+
+      return;
+    }
+
+    // A repeated event with the same final status is harmless.
+    if (currentStatus === input.status) {
+      return;
+    }
+
+    // Never allow a conflicting final result to overwrite an existing one.
+    if (
+      currentStatus === KycStatus.APPROVED ||
+      currentStatus === KycStatus.REJECTED
+    ) {
+      throw new Error(
+        'Conflicting final KYC status received for an already reviewed verification.',
+      );
+    }
+
+    if (input.status === KycStatus.APPROVED) {
+      verification.approve(input.reviewedAt);
+    } else if (input.status === KycStatus.REJECTED) {
+      verification.reject(input.reviewedAt);
+    }
+  }
+
+  private isWebhookDuplicateError(error: unknown): boolean {
+    if (typeof error !== 'object' || error === null) {
+      return false;
+    }
+
+    const candidate = error as {
+      code?: unknown;
+      meta?: { target?: unknown };
+    };
+
+    if (candidate.code !== 'P2002') {
+      return false;
+    }
+
+    const target = candidate.meta?.target;
+
+    if (Array.isArray(target)) {
+      return target.includes('provider') && target.includes('eventId');
+    }
+
+    if (typeof target === 'string') {
+      return target.includes('provider') && target.includes('eventId');
+    }
+
+    return false;
   }
 
   private toDomain(record: {

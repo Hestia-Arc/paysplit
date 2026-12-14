@@ -56,5 +56,6 @@ import { AuthenticationGuard } from './presentation/guards/authentication.guard'
     },
     AuthenticationGuard,
   ],
+  exports: [IDENTITY_PROVIDER, USER_REPOSITORY, AuthenticationGuard],
 })
 export class AuthModule {}

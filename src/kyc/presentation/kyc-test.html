@@ -1,0 +1,106 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaySplit KYC Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 600px;
+      margin: 50px auto;
+      padding: 20px;
+    }
+
+    input, button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0 16px;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    pre {
+      padding: 12px;
+      background: #f3f3f3;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>PaySplit KYC Test</h1>
+
+  <label for="token">Firebase ID Token</label>
+  <input id="token" type="password" placeholder="Paste your Firebase ID token" />
+
+  <button id="startButton">Start Verification</button>
+
+  <h3>Response</h3>
+  <pre id="output">Waiting...</pre>
+
+  <script>
+    const output = document.getElementById('output');
+    const button = document.getElementById('startButton');
+
+    button.addEventListener('click', async () => {
+      const token = document.getElementById('token').value.trim();
+
+      if (!token) {
+        output.textContent = 'Please enter your Firebase ID token.';
+        return;
+      }
+
+      button.disabled = true;
+      output.textContent = 'Creating verification session...';
+
+      try {
+        const response = await fetch('/kyc/start', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message || 'Unable to start verification');
+        }
+
+        const launchConfig = result.launchConfig;
+
+        if (launchConfig.mode !== 'embedded') {
+          throw new Error('Expected an embedded Dojah launch configuration.');
+        }
+
+        output.textContent = JSON.stringify(result, null, 2);
+
+        const script = document.createElement('script');
+        script.src = launchConfig.scriptUrl;
+
+        script.onload = () => {
+          const connect = new Connect(launchConfig.publicConfig);
+
+          connect.setup();
+          connect.open();
+        };
+
+        script.onerror = () => {
+          output.textContent += '\n\nUnable to load the Dojah SDK.';
+        };
+
+        document.body.appendChild(script);
+      } catch (error) {
+        output.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

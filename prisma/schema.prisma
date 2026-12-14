@@ -37,13 +37,13 @@ enum SplitDestinationType {
 }
 
 model User {
-  id        String    @id @default(cuid())
-  email     String    @unique
-  firstName String
-  lastName  String
-  phone     String?   @unique
-  kycStatus KycStatus @default(PENDING)
-  countryCode String @default("NG")
+  id          String    @id @default(cuid())
+  email       String    @unique
+  firstName   String
+  lastName    String
+  phone       String?   @unique
+  kycStatus   KycStatus @default(PENDING)
+  countryCode String    @default("NG")
 
   identities       UserIdentity[]
   kycVerifications KycVerification[]
@@ -144,7 +144,8 @@ model KycVerification {
   submittedAt       DateTime  @default(now())
   reviewedAt        DateTime?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user          User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  webhookEvents KycWebhookEvent[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -152,4 +153,18 @@ model KycVerification {
   @@unique([provider, providerReference])
   @@index([userId])
   @@index([userId, status])
+}
+
+model KycWebhookEvent {
+  id                String   @id @default(cuid())
+  provider          String
+  eventId           String
+  providerReference String
+  verificationId    String
+  receivedAt        DateTime @default(now())
+
+  verification KycVerification @relation(fields: [verificationId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, eventId])
+  @@index([verificationId])
 }

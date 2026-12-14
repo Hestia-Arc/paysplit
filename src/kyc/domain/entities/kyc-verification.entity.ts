@@ -39,18 +39,16 @@ export class KycVerification {
     this.currentStatus = KycStatus.IN_REVIEW;
   }
 
-  approve(): void {
+  approve(reviewedAt: Date = new Date()): void {
     this.ensureCanBeReviewed();
-
     this.currentStatus = KycStatus.APPROVED;
-    this.currentReviewedAt = new Date();
+    this.currentReviewedAt = reviewedAt;
   }
 
-  reject(): void {
+  reject(reviewedAt: Date = new Date()): void {
     this.ensureCanBeReviewed();
-
     this.currentStatus = KycStatus.REJECTED;
-    this.currentReviewedAt = new Date();
+    this.currentReviewedAt = reviewedAt;
   }
 
   private ensureCanBeReviewed(): void {

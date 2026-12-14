@@ -17,11 +17,17 @@ describe('KycVerificationProviderRouter', () => {
   });
 
   it('returns Dojah for Nigerian users', () => {
-    expect(router.forCountry('NG')).toBe(dojahProvider);
+    expect(router.forCountry('NG')).toEqual({
+      name: 'dojah',
+      provider: dojahProvider,
+    });
   });
 
   it('normalizes country codes before routing', () => {
-    expect(router.forCountry(' ng ')).toBe(dojahProvider);
+    expect(router.forCountry(' ng ')).toEqual({
+      name: 'dojah',
+      provider: dojahProvider,
+    });
   });
 
   it('rejects unsupported countries', () => {
