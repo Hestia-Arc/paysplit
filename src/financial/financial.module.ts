@@ -29,6 +29,9 @@ import { CreateSplitRuleUseCase } from './application/use-cases/create-split-rul
 import { PrismaSplitRuleRepository } from './infrastructure/persistence/prisma-split-rule.repository';
 import { GetActiveSplitRulesUseCase } from './application/use-cases/get-active-split-rules.use-case';
 
+import { SplitCalculator } from './domain/services/split-calculator';
+import { CalculateSplitUseCase } from './application/use-cases/calculate-split.use-case';
+
 @Module({
   imports: [DatabaseModule],
   providers: [
@@ -84,6 +87,15 @@ import { GetActiveSplitRulesUseCase } from './application/use-cases/get-active-s
       useFactory: (repository: SplitRuleRepository) =>
         new GetActiveSplitRulesUseCase(repository),
     },
+    SplitCalculator,
+    {
+      provide: CalculateSplitUseCase,
+      inject: [GetActiveSplitRulesUseCase, SplitCalculator],
+      useFactory: (
+        getActiveSplitRules: GetActiveSplitRulesUseCase,
+        calculator: SplitCalculator,
+      ) => new CalculateSplitUseCase(getActiveSplitRules, calculator),
+    },
   ],
   exports: [
     PostLedgerTransactionUseCase,
@@ -92,6 +104,7 @@ import { GetActiveSplitRulesUseCase } from './application/use-cases/get-active-s
     CreateBeneficiaryUseCase,
     CreateSplitRuleUseCase,
     GetActiveSplitRulesUseCase,
+    CalculateSplitUseCase,
   ],
 })
 export class FinancialModule {}

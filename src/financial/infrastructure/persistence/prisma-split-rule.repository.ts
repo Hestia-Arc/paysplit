@@ -4,12 +4,12 @@ import { PRISMA_SERVICE } from '../../../database/database.tokens';
 import type { PrismaService } from '../../../database/prisma.service';
 
 import type {
-  CreatedSplitRule,
   CreateSplitRuleInput,
   SplitRuleRepository,
 } from '../../application/ports/split-rule-repository.port';
 
 import { Prisma } from '../../../generated/prisma/client';
+import { CreatedSplitRule } from 'src/financial/domain/models/split-rule';
 
 @Injectable()
 export class PrismaSplitRuleRepository implements SplitRuleRepository {

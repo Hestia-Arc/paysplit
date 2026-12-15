@@ -1,8 +1,6 @@
 import { GetActiveSplitRulesUseCase } from './get-active-split-rules.use-case';
-import type {
-  CreatedSplitRule,
-  SplitRuleRepository,
-} from '../ports/split-rule-repository.port';
+import type { SplitRuleRepository } from '../ports/split-rule-repository.port';
+import { CreatedSplitRule } from 'src/financial/domain/models/split-rule';
 
 describe('GetActiveSplitRulesUseCase', () => {
   let useCase: GetActiveSplitRulesUseCase;

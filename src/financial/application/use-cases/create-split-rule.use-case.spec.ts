@@ -1,9 +1,9 @@
 import { CreateSplitRuleUseCase } from './create-split-rule.use-case';
 import type {
   CreateSplitRuleInput,
-  CreatedSplitRule,
   SplitRuleRepository,
 } from '../ports/split-rule-repository.port';
+import type { CreatedSplitRule } from '../../domain/models/split-rule';
 
 describe('CreateSplitRuleUseCase', () => {
   let useCase: CreateSplitRuleUseCase;

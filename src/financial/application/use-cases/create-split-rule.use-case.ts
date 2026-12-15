@@ -1,6 +1,6 @@
+import { CreatedSplitRule } from 'src/financial/domain/models/split-rule';
 import type {
   CreateSplitRuleInput,
-  CreatedSplitRule,
   SplitRuleRepository,
 } from '../ports/split-rule-repository.port';
 

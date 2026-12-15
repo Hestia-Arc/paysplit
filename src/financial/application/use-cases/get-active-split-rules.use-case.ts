@@ -1,7 +1,5 @@
-import type {
-  CreatedSplitRule,
-  SplitRuleRepository,
-} from '../ports/split-rule-repository.port';
+import { CreatedSplitRule } from 'src/financial/domain/models/split-rule';
+import type { SplitRuleRepository } from '../ports/split-rule-repository.port';
 
 export class GetActiveSplitRulesUseCase {
   constructor(private readonly splitRuleRepository: SplitRuleRepository) {}
