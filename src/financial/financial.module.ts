@@ -27,6 +27,7 @@ import { SPLIT_RULE_REPOSITORY } from './application/ports/split-rule-repository
 import type { SplitRuleRepository } from './application/ports/split-rule-repository.port';
 import { CreateSplitRuleUseCase } from './application/use-cases/create-split-rule.use-case';
 import { PrismaSplitRuleRepository } from './infrastructure/persistence/prisma-split-rule.repository';
+import { GetActiveSplitRulesUseCase } from './application/use-cases/get-active-split-rules.use-case';
 
 @Module({
   imports: [DatabaseModule],
@@ -77,6 +78,12 @@ import { PrismaSplitRuleRepository } from './infrastructure/persistence/prisma-s
       useFactory: (repository: SplitRuleRepository) =>
         new CreateSplitRuleUseCase(repository),
     },
+    {
+      provide: GetActiveSplitRulesUseCase,
+      inject: [SPLIT_RULE_REPOSITORY],
+      useFactory: (repository: SplitRuleRepository) =>
+        new GetActiveSplitRulesUseCase(repository),
+    },
   ],
   exports: [
     PostLedgerTransactionUseCase,
@@ -84,6 +91,7 @@ import { PrismaSplitRuleRepository } from './infrastructure/persistence/prisma-s
     CreateWalletUseCase,
     CreateBeneficiaryUseCase,
     CreateSplitRuleUseCase,
+    GetActiveSplitRulesUseCase,
   ],
 })
 export class FinancialModule {}

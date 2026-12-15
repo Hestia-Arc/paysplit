@@ -50,4 +50,30 @@ export class PrismaSplitRuleRepository implements SplitRuleRepository {
       isActive: rule.isActive,
     };
   }
+
+  async findActiveByUserId(userId: string): Promise<CreatedSplitRule[]> {
+    const rules = await this.prisma.splitRule.findMany({
+      where: {
+        userId,
+        isActive: true,
+      },
+      orderBy: {
+        priority: 'asc',
+      },
+    });
+
+    return rules.map((rule) => ({
+      id: rule.id,
+      userId: rule.userId,
+      name: rule.name,
+      type: rule.type,
+      destinationType: rule.destinationType,
+      walletId: rule.walletId,
+      beneficiaryId: rule.beneficiaryId,
+      fixedAmountKobo: rule.fixedAmountKobo,
+      percentage: rule.percentage?.toString() ?? null,
+      priority: rule.priority,
+      isActive: rule.isActive,
+    }));
+  }
 }

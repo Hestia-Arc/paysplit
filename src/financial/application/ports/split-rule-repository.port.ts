@@ -30,6 +30,7 @@ export interface CreatedSplitRule {
 
 export interface SplitRuleRepository {
   create(input: CreateSplitRuleInput): Promise<CreatedSplitRule>;
+  findActiveByUserId(userId: string): Promise<CreatedSplitRule[]>;
 }
 
 export const SPLIT_RULE_REPOSITORY = Symbol('SPLIT_RULE_REPOSITORY');
