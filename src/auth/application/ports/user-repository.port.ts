@@ -1,5 +1,7 @@
 import { UserIdentity } from '../../domain/entities/user-identity.entity';
 
+export type UserKycStatus = 'PENDING' | 'IN_REVIEW' | 'APPROVED' | 'REJECTED';
+
 export interface CreateUserInput {
   email: string;
   firstName: string;
@@ -20,6 +22,7 @@ export interface UserRecord {
   lastName: string;
   phone: string | null;
   countryCode: string;
+  kycStatus: UserKycStatus;
 }
 
 export interface CreateUserWithIdentityInput {

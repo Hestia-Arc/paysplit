@@ -47,6 +47,12 @@ enum LedgerEntryDirection {
   CREDIT
 }
 
+enum IncomeAccountStatus {
+  PENDING
+  ACTIVE
+  FAILED
+}
+
 model User {
   id          String    @id @default(cuid())
   email       String    @unique
@@ -61,6 +67,7 @@ model User {
   wallets          Wallet[]
   beneficiaries    Beneficiary[]
   splitRules       SplitRule[]
+  incomeAccounts IncomeAccount[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -221,4 +228,25 @@ model LedgerEntry {
 
   @@index([transactionId])
   @@index([accountId])
+}
+
+model IncomeAccount {
+  id                String             @id @default(cuid())
+  userId            String
+  provider          String
+  providerReference String?
+  accountNumber     String?
+  accountName       String?
+  bankName          String?
+  currency          String
+  status            IncomeAccountStatus @default(PENDING)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, currency])
+  @@unique([provider, providerReference])
+  @@index([userId, status])
 }

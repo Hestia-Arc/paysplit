@@ -7,6 +7,7 @@ import { UserIdentity } from '../../domain/entities/user-identity.entity';
 import type {
   CreatedUserWithIdentity,
   CreateUserWithIdentityInput,
+  UserKycStatus,
   UserRecord,
   UserRepository,
 } from '../../application/ports/user-repository.port';
@@ -36,6 +37,7 @@ export class PrismaUserRepository implements UserRepository {
           lastName: true,
           phone: true,
           countryCode: true,
+          kycStatus: true,
         },
       });
 
@@ -69,6 +71,7 @@ export class PrismaUserRepository implements UserRepository {
         lastName: true,
         phone: true,
         countryCode: true,
+        kycStatus: true,
       },
     });
 
@@ -85,6 +88,7 @@ export class PrismaUserRepository implements UserRepository {
         lastName: true,
         phone: true,
         countryCode: true,
+        kycStatus: true,
       },
     });
 
@@ -123,6 +127,7 @@ export class PrismaUserRepository implements UserRepository {
     lastName: string;
     phone: string | null;
     countryCode: string;
+    kycStatus: UserKycStatus;
   }): UserRecord {
     return {
       id: user.id,
@@ -131,6 +136,7 @@ export class PrismaUserRepository implements UserRepository {
       lastName: user.lastName,
       phone: user.phone,
       countryCode: user.countryCode,
+      kycStatus: user.kycStatus,
     };
   }
 }
