@@ -14,4 +14,5 @@ export interface CreatedSplitRule {
   percentage: string | null;
   priority: number;
   isActive: boolean;
+  createdAt: Date;
 }

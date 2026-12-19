@@ -8,11 +8,19 @@ export interface SplitAllocation {
   amount: Money;
 }
 
+export interface SplitRuleOutcome {
+  ruleId: string;
+  status: 'ALLOCATED' | 'SKIPPED';
+  requestedAmount: Money;
+  reason: string | null;
+}
+
 export interface SplitCalculationResult {
   incomingAmount: Money;
   totalAllocated: Money;
   remainingAmount: Money;
   allocations: SplitAllocation[];
+  outcomes: SplitRuleOutcome[];
 }
 
 export class SplitCalculator {
@@ -24,10 +32,26 @@ export class SplitCalculator {
       throw new Error('Incoming amount must be positive');
     }
 
-    const sortedRules = [...rules].sort((a, b) => a.priority - b.priority);
+    const sortedRules = [...rules].sort((a, b) => {
+      const priorityDifference = a.priority - b.priority;
+
+      if (priorityDifference !== 0) {
+        return priorityDifference;
+      }
+
+      const creationDifference = a.createdAt.getTime() - b.createdAt.getTime();
+
+      if (creationDifference !== 0) {
+        return creationDifference;
+      }
+
+      return a.id.localeCompare(b.id);
+    });
 
     let remaining = incomingAmount;
+
     const allocations: SplitAllocation[] = [];
+    const outcomes: SplitRuleOutcome[] = [];
 
     for (const rule of sortedRules) {
       let allocationMinor: bigint;
@@ -46,17 +70,11 @@ export class SplitCalculator {
         const percentageBasisPoints = this.toBasisPoints(rule.percentage);
 
         allocationMinor =
-          (remaining.amountMinor * percentageBasisPoints) / 10000n;
+          (incomingAmount.amountMinor * percentageBasisPoints) / 10000n;
       }
 
       if (allocationMinor <= 0n) {
         throw new Error('Split allocation must be positive');
-      }
-
-      if (allocationMinor > remaining.amountMinor) {
-        throw new Error(
-          `Insufficient remaining amount for split rule: ${rule.id}`,
-        );
       }
 
       const destinationId =
@@ -66,16 +84,37 @@ export class SplitCalculator {
         throw new Error(`Split rule ${rule.id} has no valid destination`);
       }
 
-      const allocation = Money.of(allocationMinor, incomingAmount.currency);
+      const requestedAmount = Money.of(
+        allocationMinor,
+        incomingAmount.currency,
+      );
+
+      if (allocationMinor > remaining.amountMinor) {
+        outcomes.push({
+          ruleId: rule.id,
+          status: 'SKIPPED',
+          requestedAmount,
+          reason: 'INSUFFICIENT_REMAINING_FUNDS',
+        });
+
+        continue;
+      }
 
       allocations.push({
         ruleId: rule.id,
         destinationType: rule.destinationType,
         destinationId,
-        amount: allocation,
+        amount: requestedAmount,
       });
 
-      remaining = remaining.subtract(allocation);
+      outcomes.push({
+        ruleId: rule.id,
+        status: 'ALLOCATED',
+        requestedAmount,
+        reason: null,
+      });
+
+      remaining = remaining.subtract(requestedAmount);
     }
 
     const totalAllocated = incomingAmount.subtract(remaining);
@@ -85,6 +124,7 @@ export class SplitCalculator {
       totalAllocated,
       remainingAmount: remaining,
       allocations,
+      outcomes,
     };
   }
 

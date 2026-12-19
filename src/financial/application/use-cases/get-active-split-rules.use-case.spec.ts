@@ -19,6 +19,7 @@ describe('GetActiveSplitRulesUseCase', () => {
       percentage: null,
       priority: 1,
       isActive: true,
+      createdAt: new Date(),
     },
     {
       id: 'rule-2',
@@ -32,6 +33,7 @@ describe('GetActiveSplitRulesUseCase', () => {
       percentage: '10.50',
       priority: 2,
       isActive: true,
+      createdAt: new Date(),
     },
   ];
 

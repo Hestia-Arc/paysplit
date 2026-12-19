@@ -21,6 +21,7 @@ describe('SplitCalculator', () => {
     percentage: null,
     priority: 1,
     isActive: true,
+    createdAt: new Date('2026-01-01T10:00:00.000Z'),
     ...overrides,
   });
 
@@ -40,7 +41,7 @@ describe('SplitCalculator', () => {
     expect(result.allocations).toHaveLength(1);
   });
 
-  it('calculates percentages against the remaining amount', () => {
+  it('calculates percentages against the original incoming amount', () => {
     const result = calculator.calculate(incomingAmount, [
       createRule({
         fixedAmountKobo: 10000000n,
@@ -56,8 +57,8 @@ describe('SplitCalculator', () => {
     ]);
 
     expect(result.allocations[0].amount.amountMinor).toBe(10000000n);
-    expect(result.allocations[1].amount.amountMinor).toBe(8000000n);
-    expect(result.remainingAmount.amountMinor).toBe(32000000n);
+    expect(result.allocations[1].amount.amountMinor).toBe(10000000n);
+    expect(result.remainingAmount.amountMinor).toBe(30000000n);
   });
 
   it('processes rules by ascending priority', () => {
@@ -80,14 +81,23 @@ describe('SplitCalculator', () => {
     ]);
   });
 
-  it('rejects a fixed allocation exceeding the remaining amount', () => {
-    expect(() =>
-      calculator.calculate(incomingAmount, [
-        createRule({
-          fixedAmountKobo: 60000000n,
-        }),
-      ]),
-    ).toThrow('Insufficient remaining amount');
+  it('skips a fixed allocation exceeding the remaining amount', () => {
+    const result = calculator.calculate(incomingAmount, [
+      createRule({
+        fixedAmountKobo: 60000000n,
+      }),
+    ]);
+
+    expect(result.allocations).toHaveLength(0);
+    expect(result.outcomes).toHaveLength(1);
+
+    expect(result.outcomes[0]).toMatchObject({
+      ruleId: 'rule-1',
+      status: 'SKIPPED',
+      reason: 'INSUFFICIENT_REMAINING_FUNDS',
+    });
+
+    expect(result.remainingAmount.amountMinor).toBe(50000000n);
   });
 
   it('rounds percentage allocations down to the nearest minor unit', () => {
@@ -107,5 +117,74 @@ describe('SplitCalculator', () => {
     expect(() => calculator.calculate(Money.of(0n, 'NGN'), [])).toThrow(
       'Incoming amount must be positive',
     );
+  });
+
+  it('skips an unaffordable fixed allocation and continues', () => {
+    const result = calculator.calculate(incomingAmount, [
+      createRule({
+        id: 'rule-1',
+        fixedAmountKobo: 60000000n,
+        priority: 1,
+      }),
+      createRule({
+        id: 'rule-2',
+        fixedAmountKobo: 10000000n,
+        priority: 2,
+      }),
+    ]);
+
+    expect(result.allocations).toHaveLength(1);
+    expect(result.allocations[0].ruleId).toBe('rule-2');
+
+    expect(result.outcomes[0]).toMatchObject({
+      ruleId: 'rule-1',
+      status: 'SKIPPED',
+      reason: 'INSUFFICIENT_REMAINING_FUNDS',
+    });
+
+    expect(result.remainingAmount.amountMinor).toBe(40000000n);
+  });
+
+  it('skips an unaffordable percentage allocation', () => {
+    const result = calculator.calculate(Money.of(10000000n, 'NGN'), [
+      createRule({
+        id: 'rule-1',
+        type: 'FIXED',
+        fixedAmountKobo: 8000000n,
+        priority: 1,
+      }),
+      createRule({
+        id: 'rule-2',
+        type: 'PERCENTAGE',
+        fixedAmountKobo: null,
+        percentage: '50.00',
+        priority: 2,
+      }),
+    ]);
+
+    expect(result.outcomes[1].status).toBe('SKIPPED');
+    expect(result.remainingAmount.amountMinor).toBe(2000000n);
+  });
+
+  it('processes equal-priority rules by creation date', () => {
+    const result = calculator.calculate(incomingAmount, [
+      createRule({
+        id: 'newer',
+        fixedAmountKobo: 10000000n,
+        priority: 1,
+        createdAt: new Date('2026-01-02T10:00:00.000Z'),
+      }),
+      createRule({
+        id: 'older',
+        fixedAmountKobo: 10000000n,
+        priority: 1,
+        createdAt: new Date('2026-01-01T10:00:00.000Z'),
+      }),
+    ]);
+
+    expect(result.allocations.map((item) => item.ruleId)).toEqual([
+      'older',
+      'newer',
+    ]);
   });
 });

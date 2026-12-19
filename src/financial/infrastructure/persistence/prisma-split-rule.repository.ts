@@ -48,6 +48,7 @@ export class PrismaSplitRuleRepository implements SplitRuleRepository {
       percentage: rule.percentage?.toString() ?? null,
       priority: rule.priority,
       isActive: rule.isActive,
+      createdAt: rule.createdAt,
     };
   }
 
@@ -57,9 +58,7 @@ export class PrismaSplitRuleRepository implements SplitRuleRepository {
         userId,
         isActive: true,
       },
-      orderBy: {
-        priority: 'asc',
-      },
+      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
     });
 
     return rules.map((rule) => ({
@@ -74,6 +73,7 @@ export class PrismaSplitRuleRepository implements SplitRuleRepository {
       percentage: rule.percentage?.toString() ?? null,
       priority: rule.priority,
       isActive: rule.isActive,
+      createdAt: rule.createdAt,
     }));
   }
 }
