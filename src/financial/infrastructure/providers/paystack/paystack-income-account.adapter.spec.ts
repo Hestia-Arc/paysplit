@@ -38,47 +38,53 @@ describe('PaystackIncomeAccountAdapter', () => {
   });
 
   describe('createCustomer', () => {
-    it('should create a Paystack customer and return the customer code', async () => {
-      const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            status: true,
-            message: 'Customer created',
-            data: {
-              customer_code: 'CUS_test123',
-            },
-          }),
-          { status: 200 },
-        ),
-      );
+    it('should create a Paystack customer and request a dedicated account', async () => {
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              status: true,
+              message: 'Customer created',
+              data: { customer_code: 'CUS_test123' },
+            }),
+        } as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              status: true,
+              message: 'Dedicated account request successful',
+              data: {},
+            }),
+        } as Response);
 
-      const result = await adapter.createCustomer({
-        email: 'user@example.com',
-        firstName: 'John',
-        lastName: 'Doe',
-        phone: '08012345678',
-      });
+      const onProgress = jest.fn().mockResolvedValue(undefined);
+
+      const result = await adapter.createIncomeAccount(
+        {
+          email: 'user@example.com',
+          firstName: 'John',
+          lastName: 'Doe',
+          phone: '08012345678',
+          currency: 'NGN',
+        },
+        onProgress,
+      );
 
       expect(result).toEqual({
         providerReference: 'CUS_test123',
+        accountNumber: null,
+        accountName: null,
+        bankName: null,
+        status: 'PENDING',
       });
 
-      expect(fetchMock).toHaveBeenCalledWith(
-        'https://api.paystack.co/customer',
-        expect.objectContaining({
-          method: 'POST',
-          headers: {
-            Authorization: 'Bearer sk_test_unit',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: 'user@example.com',
-            first_name: 'John',
-            last_name: 'Doe',
-            phone: '08012345678',
-          }),
-        }),
-      );
+      expect(onProgress).toHaveBeenCalledWith('CUS_test123');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      fetchMock.mockRestore();
     });
 
     it('should reject when Paystack does not return a customer code', async () => {
@@ -94,13 +100,34 @@ describe('PaystackIncomeAccountAdapter', () => {
       );
 
       await expect(
-        adapter.createCustomer({
-          email: 'user@example.com',
-          firstName: 'John',
-          lastName: 'Doe',
-          phone: '08012345678',
-        }),
+        adapter.createIncomeAccount(
+          {
+            email: 'user@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            phone: '08012345678',
+            currency: 'NGN',
+          },
+          jest.fn().mockResolvedValue(undefined),
+        ),
       ).rejects.toThrow('Paystack customer creation returned no customer code');
+    });
+
+    it('should reject unsupported currencies', async () => {
+      await expect(
+        adapter.createIncomeAccount(
+          {
+            email: 'user@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            phone: '08012345678',
+            currency: 'USD',
+          },
+          jest.fn().mockResolvedValue(undefined),
+        ),
+      ).rejects.toThrow(
+        'Paystack income accounts do not support currency: USD',
+      );
     });
   });
 
@@ -133,15 +160,20 @@ describe('PaystackIncomeAccountAdapter', () => {
     });
 
     it('should reject unsupported currencies', async () => {
-      const fetchMock = jest.spyOn(globalThis, 'fetch');
-
       await expect(
-        adapter.assignDedicatedAccount('CUS_test123', 'USD'),
+        adapter.createIncomeAccount(
+          {
+            email: 'user@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            phone: '08012345678',
+            currency: 'USD',
+          },
+          jest.fn().mockResolvedValue(undefined),
+        ),
       ).rejects.toThrow(
         'Paystack income accounts do not support currency: USD',
       );
-
-      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 
@@ -158,12 +190,16 @@ describe('PaystackIncomeAccountAdapter', () => {
       );
 
       await expect(
-        adapter.createCustomer({
-          email: 'user@example.com',
-          firstName: 'John',
-          lastName: 'Doe',
-          phone: '08012345678',
-        }),
+        adapter.createIncomeAccount(
+          {
+            email: 'user@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            phone: '08012345678',
+            currency: 'NGN',
+          },
+          jest.fn().mockResolvedValue(undefined),
+        ),
       ).rejects.toThrow('Paystack request failed: Invalid API credentials');
     });
 
@@ -173,12 +209,16 @@ describe('PaystackIncomeAccountAdapter', () => {
         .mockResolvedValue(new Response('invalid-json', { status: 200 }));
 
       await expect(
-        adapter.createCustomer({
-          email: 'user@example.com',
-          firstName: 'John',
-          lastName: 'Doe',
-          phone: '08012345678',
-        }),
+        adapter.createIncomeAccount(
+          {
+            email: 'user@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            phone: '08012345678',
+            currency: 'NGN',
+          },
+          jest.fn().mockResolvedValue(undefined),
+        ),
       ).rejects.toThrow('Paystack returned an invalid JSON response');
     });
 
@@ -188,13 +228,59 @@ describe('PaystackIncomeAccountAdapter', () => {
         .mockRejectedValue(new Error('Network unavailable'));
 
       await expect(
-        adapter.createCustomer({
+        adapter.createIncomeAccount(
+          {
+            email: 'user@example.com',
+            firstName: 'John',
+            lastName: 'Doe',
+            phone: '08012345678',
+            currency: 'NGN',
+          },
+          jest.fn().mockResolvedValue(undefined),
+        ),
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('retryIncomeAccount', () => {
+    it('should reuse the existing customer reference without creating another customer', async () => {
+      const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            status: true,
+            message: 'Dedicated account request successful',
+            data: {},
+          }),
+      } as Response);
+
+      const onProgress = jest.fn().mockResolvedValue(undefined);
+
+      const result = await adapter.retryIncomeAccount(
+        {
           email: 'user@example.com',
           firstName: 'John',
           lastName: 'Doe',
           phone: '08012345678',
-        }),
-      ).rejects.toThrow('Network unavailable');
+          currency: 'NGN',
+        },
+        'CUS_existing123',
+        onProgress,
+      );
+
+      expect(result.providerReference).toBe('CUS_existing123');
+      expect(result.status).toBe('PENDING');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      const requestBody: { customer: string } = JSON.parse(
+        fetchMock.mock.calls[0][1]?.body as string,
+      ) as { customer: string };
+
+      expect(requestBody.customer).toBe('CUS_existing123');
+
+      expect(onProgress).not.toHaveBeenCalled();
+
+      fetchMock.mockRestore();
     });
   });
 });

@@ -235,6 +235,7 @@ model IncomeAccount {
   userId            String
   provider          String
   providerReference String?
+  providerRequestReference String?
   accountNumber     String?
   accountName       String?
   bankName          String?

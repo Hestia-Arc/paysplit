@@ -5,10 +5,12 @@ export interface CreateIncomeAccountRecord {
   userId: string;
   provider: string;
   currency: string;
+  providerRequestReference?: string | null;
 }
 
 export interface UpdateIncomeAccountRecord {
   providerReference?: string;
+  providerRequestReference?: string | null;
   accountNumber?: string;
   accountName?: string;
   bankName?: string;

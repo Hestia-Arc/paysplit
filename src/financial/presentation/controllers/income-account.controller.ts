@@ -1,11 +1,11 @@
-import { Controller, Post, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, UseGuards, Req, Body } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 
 import { AuthenticationGuard } from '../../../auth/presentation/guards/authentication.guard';
-
 import type { AuthenticatedRequest } from '../../../auth/presentation/interfaces/authenticated-request.interface';
 
 import { CreateIncomeAccountUseCase } from '../../application/use-cases/create-income-account.use-case';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { CreateIncomeAccountDto } from '../dto/create-income-account.dto';
 
 @ApiTags('Financial')
 @ApiBearerAuth('bearer')
@@ -17,7 +17,11 @@ export class IncomeAccountController {
   ) {}
 
   @Post()
-  async create(@Req() request: AuthenticatedRequest) {
-    return this.createIncomeAccount.execute(request.user.id);
+  @ApiOperation({ summary: 'Create an income collection account' })
+  async create(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: CreateIncomeAccountDto,
+  ) {
+    return this.createIncomeAccount.execute(request.user.id, body);
   }
 }

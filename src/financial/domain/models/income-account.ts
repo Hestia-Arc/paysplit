@@ -5,6 +5,7 @@ export interface IncomeAccount {
   userId: string;
   provider: string;
   providerReference: string | null;
+  providerRequestReference: string | null;
   accountNumber: string | null;
   accountName: string | null;
   bankName: string | null;

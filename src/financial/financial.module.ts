@@ -52,6 +52,8 @@ import { IncomeAccountController } from './presentation/controllers/income-accou
 import { PaystackWebhookSignatureVerifier } from './infrastructure/providers/paystack/paystack-webhook-signature-verifier';
 import { PaystackWebhookController } from './presentation/controllers/paystack-webhook.controller';
 import { ProcessIncomeAccountAssignmentUseCase } from './application/use-cases/process-income-account-assignment.use-case';
+import { FlutterwaveIncomeAccountAdapter } from './infrastructure/providers/flutterwave/flutterwave-income-account.adapter';
+
 @Module({
   imports: [DatabaseModule, AuthModule],
   controllers: [IncomeAccountController, PaystackWebhookController],
@@ -121,9 +123,31 @@ import { ProcessIncomeAccountAssignmentUseCase } from './application/use-cases/p
       provide: INCOME_ACCOUNT_REPOSITORY,
       useClass: PrismaIncomeAccountRepository,
     },
+    PaystackIncomeAccountAdapter,
+    FlutterwaveIncomeAccountAdapter,
     {
       provide: INCOME_ACCOUNT_PROVIDER,
-      useClass: PaystackIncomeAccountAdapter,
+      inject: [PaystackIncomeAccountAdapter, FlutterwaveIncomeAccountAdapter],
+      useFactory: (
+        paystack: PaystackIncomeAccountAdapter,
+        flutterwave: FlutterwaveIncomeAccountAdapter,
+      ): IncomeAccountProvider => {
+        const selectedProvider =
+          process.env.INCOME_ACCOUNT_PROVIDER ?? 'PAYSTACK';
+
+        switch (selectedProvider) {
+          case 'PAYSTACK':
+            return paystack;
+
+          case 'FLUTTERWAVE':
+            return flutterwave;
+
+          default:
+            throw new Error(
+              `Unsupported income account provider: ${selectedProvider}`,
+            );
+        }
+      },
     },
     {
       provide: CreateIncomeAccountUseCase,

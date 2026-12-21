@@ -44,6 +44,7 @@ export class PrismaIncomeAccountRepository implements IncomeAccountRepository {
         userId: input.userId,
         provider: input.provider,
         currency: input.currency,
+        providerRequestReference: input.providerRequestReference ?? null,
       },
     });
 
@@ -58,6 +59,7 @@ export class PrismaIncomeAccountRepository implements IncomeAccountRepository {
       where: { id },
       data: {
         providerReference: input.providerReference,
+        providerRequestReference: input.providerRequestReference,
         accountNumber: input.accountNumber,
         accountName: input.accountName,
         bankName: input.bankName,
@@ -87,6 +89,7 @@ export class PrismaIncomeAccountRepository implements IncomeAccountRepository {
     userId: string;
     provider: string;
     providerReference: string | null;
+    providerRequestReference: string | null;
     accountNumber: string | null;
     accountName: string | null;
     bankName: string | null;
@@ -98,6 +101,7 @@ export class PrismaIncomeAccountRepository implements IncomeAccountRepository {
       userId: account.userId,
       provider: account.provider,
       providerReference: account.providerReference,
+      providerRequestReference: account.providerRequestReference,
       accountNumber: account.accountNumber,
       accountName: account.accountName,
       bankName: account.bankName,

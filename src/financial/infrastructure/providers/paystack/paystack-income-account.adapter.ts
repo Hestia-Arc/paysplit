@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
 import type {
-  CreatePaystackCustomerInput,
-  CreatePaystackCustomerResult,
+  CreateIncomeAccountInput,
   IncomeAccountProvider,
+  IncomeAccountProvisioningResult,
 } from '../../../application/ports/income-account-provider.port';
 
 import type {
@@ -15,6 +15,8 @@ import type {
 
 @Injectable()
 export class PaystackIncomeAccountAdapter implements IncomeAccountProvider {
+  readonly providerName = 'PAYSTACK';
+
   private readonly secretKey: string;
   private readonly baseUrl: string;
   private readonly preferredBank: string;
@@ -34,9 +36,12 @@ export class PaystackIncomeAccountAdapter implements IncomeAccountProvider {
     this.preferredBank = process.env.PAYSTACK_PREFERRED_BANK ?? 'test-bank';
   }
 
-  async createCustomer(
-    input: CreatePaystackCustomerInput,
-  ): Promise<CreatePaystackCustomerResult> {
+  async createIncomeAccount(
+    input: CreateIncomeAccountInput,
+    onProgress: (providerReference: string) => Promise<void>,
+  ): Promise<IncomeAccountProvisioningResult> {
+    this.validateCurrency(input.currency);
+
     const requestBody: PaystackCreateCustomerRequest = {
       email: input.email,
       first_name: input.firstName,
@@ -53,27 +58,61 @@ export class PaystackIncomeAccountAdapter implements IncomeAccountProvider {
       throw new Error('Paystack customer creation returned no customer code');
     }
 
+    const providerReference = response.data.customer_code;
+
+    // Persist the customer reference before attempting account assignment.
+    await onProgress(providerReference);
+
+    await this.assignDedicatedAccount(providerReference);
+
     return {
-      providerReference: response.data.customer_code,
+      providerReference,
+      accountNumber: null,
+      accountName: null,
+      bankName: null,
+      status: 'PENDING',
     };
   }
 
-  async assignDedicatedAccount(
-    providerReference: string,
-    currency: string,
-  ): Promise<void> {
-    if (currency !== 'NGN') {
-      throw new Error(
-        `Paystack income accounts do not support currency: ${currency}`,
-      );
+  async retryIncomeAccount(
+    input: CreateIncomeAccountInput,
+    providerReference: string | null,
+    onProgress: (providerReference: string) => Promise<void>,
+  ): Promise<IncomeAccountProvisioningResult> {
+    this.validateCurrency(input.currency);
+
+    if (!providerReference) {
+      return this.createIncomeAccount(input, onProgress);
     }
 
+    await this.assignDedicatedAccount(providerReference);
+
+    return {
+      providerReference,
+      accountNumber: null,
+      accountName: null,
+      bankName: null,
+      status: 'PENDING',
+    };
+  }
+
+  private async assignDedicatedAccount(
+    providerReference: string,
+  ): Promise<void> {
     const requestBody: PaystackAssignDedicatedAccountRequest = {
       customer: providerReference,
       preferred_bank: this.preferredBank,
     };
 
     await this.post('/dedicated_account', requestBody);
+  }
+
+  private validateCurrency(currency: string): void {
+    if (currency !== 'NGN') {
+      throw new Error(
+        `Paystack income accounts do not support currency: ${currency}`,
+      );
+    }
   }
 
   private async post<T = unknown>(

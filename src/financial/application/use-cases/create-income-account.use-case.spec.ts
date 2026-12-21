@@ -3,6 +3,7 @@ import { CreateIncomeAccountUseCase } from './create-income-account.use-case';
 import type { UserRepository } from '../../../auth/application/ports/user-repository.port';
 import type { IncomeAccountRepository } from '../ports/income-account-repository.port';
 import type { IncomeAccount } from '../../domain/models/income-account';
+import { CreateIncomeAccountInput } from '../ports/income-account-provider.port';
 
 describe('CreateIncomeAccountUseCase', () => {
   let useCase: CreateIncomeAccountUseCase;
@@ -18,8 +19,9 @@ describe('CreateIncomeAccountUseCase', () => {
   };
 
   let incomeAccountProvider: {
-    createCustomer: jest.Mock;
-    assignDedicatedAccount: jest.Mock;
+    providerName: string;
+    createIncomeAccount: jest.Mock;
+    retryIncomeAccount: jest.Mock;
   };
 
   const user = {
@@ -56,8 +58,9 @@ describe('CreateIncomeAccountUseCase', () => {
     };
 
     incomeAccountProvider = {
-      createCustomer: jest.fn(),
-      assignDedicatedAccount: jest.fn().mockResolvedValue(undefined),
+      providerName: 'PAYSTACK',
+      createIncomeAccount: jest.fn(),
+      retryIncomeAccount: jest.fn(),
     };
 
     useCase = new CreateIncomeAccountUseCase(
@@ -67,7 +70,7 @@ describe('CreateIncomeAccountUseCase', () => {
     );
   });
 
-  it('should return an existing active income account without calling Paystack', async () => {
+  it('should return an existing active account without calling the provider', async () => {
     const activeAccount: IncomeAccount = {
       ...existingAccount,
       status: 'ACTIVE',
@@ -83,39 +86,34 @@ describe('CreateIncomeAccountUseCase', () => {
     const result = await useCase.execute(user.id);
 
     expect(result).toEqual(activeAccount);
-
-    expect(incomeAccountProvider.createCustomer).not.toHaveBeenCalled();
-    expect(incomeAccountProvider.assignDedicatedAccount).not.toHaveBeenCalled();
+    expect(incomeAccountProvider.createIncomeAccount).not.toHaveBeenCalled();
+    expect(incomeAccountProvider.retryIncomeAccount).not.toHaveBeenCalled();
   });
 
-  it('should retry assignment for an existing pending account', async () => {
+  it('should retry an existing pending account without creating another provider customer', async () => {
     incomeAccountRepository.findByUserAndCurrency.mockResolvedValue(
       existingAccount,
     );
-
-    const result = await useCase.execute(user.id);
-
-    expect(result).toEqual(existingAccount);
-
-    expect(incomeAccountProvider.createCustomer).not.toHaveBeenCalled();
-
-    expect(incomeAccountProvider.assignDedicatedAccount).toHaveBeenCalledWith(
-      existingAccount.providerReference,
-      'NGN',
-    );
-  });
-
-  it('should not create another Paystack customer when retrying assignment', async () => {
-    incomeAccountRepository.findByUserAndCurrency.mockResolvedValue(
-      existingAccount,
-    );
+    incomeAccountProvider.retryIncomeAccount.mockResolvedValue({
+      providerReference: existingAccount.providerReference!,
+      accountNumber: null,
+      accountName: null,
+      bankName: null,
+      status: 'PENDING',
+    });
+    incomeAccountRepository.update.mockResolvedValue(existingAccount);
 
     await useCase.execute(user.id);
 
-    expect(incomeAccountProvider.createCustomer).not.toHaveBeenCalled();
+    expect(incomeAccountProvider.createIncomeAccount).not.toHaveBeenCalled();
+    expect(incomeAccountProvider.retryIncomeAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: 'NGN' }),
+      existingAccount.providerReference,
+      expect.any(Function),
+    );
   });
 
-  it('should retry assignment for an existing failed account', async () => {
+  it('should retry an existing failed account', async () => {
     const failedAccount: IncomeAccount = {
       ...existingAccount,
       status: 'FAILED',
@@ -124,16 +122,104 @@ describe('CreateIncomeAccountUseCase', () => {
     incomeAccountRepository.findByUserAndCurrency.mockResolvedValue(
       failedAccount,
     );
+    incomeAccountProvider.retryIncomeAccount.mockResolvedValue({
+      providerReference: failedAccount.providerReference!,
+      accountNumber: null,
+      accountName: null,
+      bankName: null,
+      status: 'PENDING',
+    });
+    incomeAccountRepository.update.mockResolvedValue(existingAccount);
 
-    const result = await useCase.execute(user.id);
+    await useCase.execute(user.id);
 
-    expect(result).toEqual(failedAccount);
+    expect(incomeAccountProvider.retryIncomeAccount).toHaveBeenCalled();
+    expect(incomeAccountProvider.createIncomeAccount).not.toHaveBeenCalled();
+  });
 
-    expect(incomeAccountProvider.createCustomer).not.toHaveBeenCalled();
+  it('should reject an existing account belonging to another provider', async () => {
+    incomeAccountRepository.findByUserAndCurrency.mockResolvedValue({
+      ...existingAccount,
+      provider: 'PAYSTACK',
+    });
+    incomeAccountProvider.providerName = 'FLUTTERWAVE';
 
-    expect(incomeAccountProvider.assignDedicatedAccount).toHaveBeenCalledWith(
-      failedAccount.providerReference,
-      'NGN',
+    await expect(useCase.execute(user.id)).rejects.toThrow(
+      'This income account belongs to PAYSTACK. It cannot be retried through FLUTTERWAVE.',
     );
+
+    expect(incomeAccountProvider.retryIncomeAccount).not.toHaveBeenCalled();
+  });
+
+  it('should require exactly one identity identifier for Flutterwave', async () => {
+    incomeAccountProvider.providerName = 'FLUTTERWAVE';
+
+    await expect(useCase.execute(user.id)).rejects.toThrow(
+      'Provide exactly one of BVN or NIN for Flutterwave.',
+    );
+
+    await expect(
+      useCase.execute(user.id, {
+        bvn: '22222223883',
+        nin: '12345678901',
+      }),
+    ).rejects.toThrow('Provide exactly one of BVN or NIN for Flutterwave.');
+
+    expect(incomeAccountProvider.createIncomeAccount).not.toHaveBeenCalled();
+  });
+
+  it('should allow one identity identifier for Flutterwave', async () => {
+    incomeAccountProvider.providerName = 'FLUTTERWAVE';
+    incomeAccountProvider.createIncomeAccount.mockImplementation(
+      async (
+        _input: CreateIncomeAccountInput,
+        onProgress: (providerReference: string) => Promise<void>,
+      ) => {
+        await onProgress('FLW_test123');
+
+        return {
+          providerReference: 'FLW_test123',
+          accountNumber: '1234567890',
+          accountName: 'Test User',
+          bankName: 'Test Bank',
+          status: 'ACTIVE',
+        };
+      },
+    );
+
+    incomeAccountRepository.update.mockResolvedValue({
+      ...existingAccount,
+      provider: 'FLUTTERWAVE',
+      providerReference: 'FLW_test123',
+      accountNumber: '1234567890',
+      accountName: 'Test User',
+      bankName: 'Test Bank',
+      status: 'ACTIVE',
+    });
+
+    incomeAccountRepository.create.mockResolvedValue({
+      ...existingAccount,
+      provider: 'FLUTTERWAVE',
+      providerReference: null,
+      accountNumber: null,
+      accountName: null,
+      bankName: null,
+      status: 'PENDING',
+    });
+
+    await useCase.execute(user.id, { bvn: '22222223883' });
+
+    expect(incomeAccountProvider.createIncomeAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ bvn: '22222223883' }),
+      expect.any(Function),
+    );
+  });
+
+  it('should not accept BVN or NIN for Paystack', async () => {
+    await expect(
+      useCase.execute(user.id, { bvn: '22222223883' }),
+    ).rejects.toThrow('BVN and NIN must not be supplied for Paystack.');
+
+    expect(incomeAccountProvider.createIncomeAccount).not.toHaveBeenCalled();
   });
 });
