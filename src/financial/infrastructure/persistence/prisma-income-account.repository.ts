@@ -84,6 +84,20 @@ export class PrismaIncomeAccountRepository implements IncomeAccountRepository {
     return record ? this.toDomain(record) : null;
   }
 
+  async findByProviderRequestReference(
+    provider: string,
+    providerRequestReference: string,
+  ): Promise<IncomeAccount | null> {
+    const account = await this.prisma.incomeAccount.findFirst({
+      where: {
+        provider,
+        providerRequestReference,
+      },
+    });
+
+    return account ? this.toDomain(account) : null;
+  }
+
   private toDomain(account: {
     id: string;
     userId: string;

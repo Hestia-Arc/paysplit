@@ -7,6 +7,7 @@ import type {
   CreatedWallet,
   CreateWalletInput,
   WalletRepository,
+  WalletWithLedgerAccount,
 } from '../../application/ports/wallet-repository.port';
 import { randomUUID } from 'node:crypto';
 
@@ -59,5 +60,36 @@ export class PrismaWalletRepository implements WalletRepository {
         },
       };
     });
+  }
+
+  async findByUserAndCurrency(
+    userId: string,
+    currency: string,
+  ): Promise<WalletWithLedgerAccount | null> {
+    const wallet = await this.prisma.wallet.findFirst({
+      where: {
+        userId,
+        currency,
+      },
+      include: {
+        ledgerAccount: true,
+      },
+    });
+
+    if (!wallet?.ledgerAccount) {
+      return null;
+    }
+
+    return {
+      id: wallet.id,
+      userId: wallet.userId,
+      currency: wallet.currency,
+      status: wallet.status,
+      ledgerAccount: {
+        id: wallet.ledgerAccount.id,
+        type: 'WALLET',
+        currency: wallet.ledgerAccount.currency,
+      },
+    };
   }
 }

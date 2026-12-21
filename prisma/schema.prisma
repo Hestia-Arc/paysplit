@@ -53,6 +53,13 @@ enum IncomeAccountStatus {
   FAILED
 }
 
+enum IncomingPaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id          String    @id @default(cuid())
   email       String    @unique
@@ -243,6 +250,7 @@ model IncomeAccount {
   status            IncomeAccountStatus @default(PENDING)
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  incomingPayments IncomingPayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -250,4 +258,25 @@ model IncomeAccount {
   @@unique([userId, currency])
   @@unique([provider, providerReference])
   @@index([userId, status])
+  @@index([provider, providerRequestReference])
+}
+
+model IncomingPayment {
+  id                        String                @id @default(cuid())
+  provider                  String
+  providerTransactionId     String
+  providerRequestReference  String?
+  incomeAccountId           String
+  amountMinor               BigInt
+  currency                  String
+  status                    IncomingPaymentStatus @default(PENDING)
+  ledgerTransactionReference String?               @unique
+
+  incomeAccount IncomeAccount @relation(fields: [incomeAccountId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, providerTransactionId])
+  @@index([incomeAccountId, status])
 }

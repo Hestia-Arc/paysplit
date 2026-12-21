@@ -31,6 +31,11 @@ export interface IncomeAccountRepository {
     provider: string,
     providerReference: string,
   ): Promise<IncomeAccount | null>;
+
+  findByProviderRequestReference(
+    provider: string,
+    providerRequestReference: string,
+  ): Promise<IncomeAccount | null>;
 }
 
 export const INCOME_ACCOUNT_REPOSITORY = Symbol('INCOME_ACCOUNT_REPOSITORY');

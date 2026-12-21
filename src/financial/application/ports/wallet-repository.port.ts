@@ -21,6 +21,22 @@ export interface CreatedWallet {
 
 export interface WalletRepository {
   createWithLedgerAccount(input: CreateWalletInput): Promise<CreatedWallet>;
+  findByUserAndCurrency(
+    userId: string,
+    currency: string,
+  ): Promise<WalletWithLedgerAccount | null>;
 }
 
 export const WALLET_REPOSITORY = Symbol('WALLET_REPOSITORY');
+
+export interface WalletWithLedgerAccount {
+  id: string;
+  userId: string;
+  currency: string;
+  status: string;
+  ledgerAccount: {
+    id: string;
+    type: 'WALLET';
+    currency: string;
+  };
+}

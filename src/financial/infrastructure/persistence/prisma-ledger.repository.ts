@@ -106,4 +106,39 @@ export class PrismaLedgerRepository implements LedgerRepository {
 
     return Money.of(totalCredits - totalDebits, account.currency);
   }
+
+  async getOrCreateExternalClearingAccount(currency: string): Promise<string> {
+    const normalizedCurrency = currency.trim().toUpperCase();
+
+    if (!normalizedCurrency) {
+      throw new Error('Currency is required');
+    }
+
+    const code = `EXTERNAL-CLEARING-${normalizedCurrency}`;
+
+    const account = await this.prisma.ledgerAccount.upsert({
+      where: { code },
+      create: {
+        code,
+        name: `External Clearing - ${normalizedCurrency}`,
+        type: 'EXTERNAL_CLEARING',
+        currency: normalizedCurrency,
+      },
+      update: {},
+      select: {
+        id: true,
+        type: true,
+        currency: true,
+      },
+    });
+
+    if (
+      account.type !== 'EXTERNAL_CLEARING' ||
+      account.currency !== normalizedCurrency
+    ) {
+      throw new Error('Existing clearing account configuration is invalid');
+    }
+
+    return account.id;
+  }
 }

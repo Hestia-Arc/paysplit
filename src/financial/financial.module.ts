@@ -54,9 +54,27 @@ import { PaystackWebhookController } from './presentation/controllers/paystack-w
 import { ProcessIncomeAccountAssignmentUseCase } from './application/use-cases/process-income-account-assignment.use-case';
 import { FlutterwaveIncomeAccountAdapter } from './infrastructure/providers/flutterwave/flutterwave-income-account.adapter';
 
+import { INCOMING_PAYMENT_VERIFICATION } from './application/ports/incoming-payment-verification.port';
+import type { IncomingPaymentVerification } from './application/ports/incoming-payment-verification.port';
+
+import { INCOMING_PAYMENT_SETTLEMENT_REPOSITORY } from './application/ports/incoming-payment-settlement-repository.port';
+import type { IncomingPaymentSettlementRepository } from './application/ports/incoming-payment-settlement-repository.port';
+
+import { ProcessIncomingPaymentUseCase } from './application/use-cases/process-incoming-payment.use-case';
+
+import { FlutterwaveIncomingPaymentVerificationAdapter } from './infrastructure/providers/flutterwave/flutterwave-incoming-payment-verification.adapter';
+
+import { PrismaIncomingPaymentSettlementRepository } from './infrastructure/persistence/prisma-incoming-payment-settlement.repository';
+import { FlutterwaveWebhookController } from './presentation/controllers/flutterwave-webhook.controller';
+import { FlutterwaveWebhookSignatureVerifier } from './infrastructure/providers/flutterwave/flutterwave-webhook-signature-verifier';
+
 @Module({
   imports: [DatabaseModule, AuthModule],
-  controllers: [IncomeAccountController, PaystackWebhookController],
+  controllers: [
+    IncomeAccountController,
+    PaystackWebhookController,
+    FlutterwaveWebhookController,
+  ],
   providers: [
     {
       provide: LEDGER_REPOSITORY,
@@ -174,6 +192,40 @@ import { FlutterwaveIncomeAccountAdapter } from './infrastructure/providers/flut
       useFactory: (repository: IncomeAccountRepository) =>
         new ProcessIncomeAccountAssignmentUseCase(repository),
     },
+    FlutterwaveIncomingPaymentVerificationAdapter,
+    {
+      provide: INCOMING_PAYMENT_VERIFICATION,
+      useExisting: FlutterwaveIncomingPaymentVerificationAdapter,
+    },
+    {
+      provide: INCOMING_PAYMENT_SETTLEMENT_REPOSITORY,
+      useClass: PrismaIncomingPaymentSettlementRepository,
+    },
+    {
+      provide: ProcessIncomingPaymentUseCase,
+      inject: [
+        INCOME_ACCOUNT_REPOSITORY,
+        WALLET_REPOSITORY,
+        LEDGER_REPOSITORY,
+        INCOMING_PAYMENT_VERIFICATION,
+        INCOMING_PAYMENT_SETTLEMENT_REPOSITORY,
+      ],
+      useFactory: (
+        incomeAccountRepository: IncomeAccountRepository,
+        walletRepository: WalletRepository,
+        ledgerRepository: LedgerRepository,
+        paymentVerification: IncomingPaymentVerification,
+        settlementRepository: IncomingPaymentSettlementRepository,
+      ) =>
+        new ProcessIncomingPaymentUseCase(
+          incomeAccountRepository,
+          walletRepository,
+          ledgerRepository,
+          paymentVerification,
+          settlementRepository,
+        ),
+    },
+    FlutterwaveWebhookSignatureVerifier,
   ],
   exports: [
     PostLedgerTransactionUseCase,
