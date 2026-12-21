@@ -49,6 +49,17 @@ export class CreateIncomeAccountUseCase {
       );
 
     if (existingAccount) {
+      if (existingAccount.status === 'ACTIVE') {
+        return existingAccount;
+      }
+
+      if (existingAccount.providerReference) {
+        await this.incomeAccountProvider.assignDedicatedAccount(
+          existingAccount.providerReference,
+          currency,
+        );
+      }
+
       return existingAccount;
     }
 
