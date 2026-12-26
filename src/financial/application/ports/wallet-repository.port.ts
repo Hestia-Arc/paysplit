@@ -25,6 +25,7 @@ export interface WalletRepository {
     userId: string,
     currency: string,
   ): Promise<WalletWithLedgerAccount | null>;
+  findById(walletId: string): Promise<WalletWithLedgerAccount | null>;
 }
 
 export const WALLET_REPOSITORY = Symbol('WALLET_REPOSITORY');

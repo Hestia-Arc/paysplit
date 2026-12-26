@@ -6,7 +6,9 @@ import type { PrismaService } from '../../../database/prisma.service';
 import { LedgerEntryDirection } from '../../domain/entities/ledger-entry.entity';
 import type { LedgerRepository } from '../../application/ports/ledger-repository.port';
 import { LedgerTransaction } from '../../domain/entities/ledger-transaction.entity';
-import { Money } from 'src/financial/domain/value-objects/money';
+import { Money } from '../../domain/value-objects/money';
+
+import type { TransferBetweenWalletsInput } from '../../application/ports/ledger-repository.port';
 
 @Injectable()
 export class PrismaLedgerRepository implements LedgerRepository {
@@ -63,6 +65,110 @@ export class PrismaLedgerRepository implements LedgerRepository {
                   : 'CREDIT',
               amountMinor: entry.amount.amountMinor,
             })),
+          },
+        },
+      });
+    });
+  }
+
+  async transferBetweenWallets(
+    input: TransferBetweenWalletsInput,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      if (input.sourceAccountId === input.destinationAccountId) {
+        throw new Error('Source and destination accounts must be different');
+      }
+
+      if (input.amount.amountMinor <= 0n) {
+        throw new Error('Transfer amount must be positive');
+      }
+
+      // Lock the source account to prevent concurrent spending.
+      const lockedAccounts = await tx.$queryRaw<
+        Array<{ id: string; currency: string; type: string }>
+      >`
+      SELECT id, currency, type
+      FROM "LedgerAccount"
+      WHERE id = ${input.sourceAccountId}
+      FOR UPDATE
+    `;
+
+      const sourceAccount = lockedAccounts[0];
+
+      if (!sourceAccount) {
+        throw new Error('Source ledger account does not exist');
+      }
+
+      const destinationAccount = await tx.ledgerAccount.findUnique({
+        where: { id: input.destinationAccountId },
+        select: {
+          id: true,
+          currency: true,
+          type: true,
+        },
+      });
+
+      if (!destinationAccount) {
+        throw new Error('Destination ledger account does not exist');
+      }
+
+      if (
+        sourceAccount.type !== 'WALLET' ||
+        destinationAccount.type !== 'WALLET'
+      ) {
+        throw new Error('Both accounts must be wallet accounts');
+      }
+
+      if (
+        sourceAccount.currency !== input.amount.currency ||
+        destinationAccount.currency !== input.amount.currency
+      ) {
+        throw new Error('Transfer currency mismatch');
+      }
+
+      const totals = await tx.ledgerEntry.groupBy({
+        by: ['direction'],
+        where: { accountId: input.sourceAccountId },
+        _sum: { amountMinor: true },
+      });
+
+      let credits = 0n;
+      let debits = 0n;
+
+      for (const total of totals) {
+        const amount = total._sum.amountMinor ?? 0n;
+
+        if (total.direction === 'CREDIT') {
+          credits = amount;
+        } else {
+          debits = amount;
+        }
+      }
+
+      const balance = credits - debits;
+
+      if (balance < input.amount.amountMinor) {
+        throw new Error('Insufficient wallet balance');
+      }
+
+      await tx.ledgerTransaction.create({
+        data: {
+          reference: input.reference,
+          description: input.description ?? null,
+          currency: input.amount.currency,
+          entries: {
+            create: [
+              {
+                accountId: input.sourceAccountId,
+                direction: 'DEBIT',
+                amountMinor: input.amount.amountMinor,
+              },
+              {
+                accountId: input.destinationAccountId,
+                direction: 'CREDIT',
+                amountMinor: input.amount.amountMinor,
+              },
+            ],
           },
         },
       });

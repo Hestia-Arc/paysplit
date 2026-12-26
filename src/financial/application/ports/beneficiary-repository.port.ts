@@ -20,6 +20,7 @@ export interface CreatedBeneficiary {
 
 export interface BeneficiaryRepository {
   create(input: CreateBeneficiaryInput): Promise<CreatedBeneficiary>;
+  findById(beneficiaryId: string): Promise<CreatedBeneficiary | null>;
 }
 
 export const BENEFICIARY_REPOSITORY = Symbol('BENEFICIARY_REPOSITORY');

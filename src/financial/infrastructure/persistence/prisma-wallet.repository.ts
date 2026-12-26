@@ -92,4 +92,28 @@ export class PrismaWalletRepository implements WalletRepository {
       },
     };
   }
+  async findById(walletId: string): Promise<WalletWithLedgerAccount | null> {
+    const wallet = await this.prisma.wallet.findUnique({
+      where: { id: walletId },
+      include: {
+        ledgerAccount: true,
+      },
+    });
+
+    if (!wallet?.ledgerAccount) {
+      return null;
+    }
+
+    return {
+      id: wallet.id,
+      userId: wallet.userId,
+      currency: wallet.currency,
+      status: wallet.status,
+      ledgerAccount: {
+        id: wallet.ledgerAccount.id,
+        type: 'WALLET',
+        currency: wallet.ledgerAccount.currency,
+      },
+    };
+  }
 }
